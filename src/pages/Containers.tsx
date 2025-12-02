@@ -232,16 +232,6 @@ function Containers() {
         </div>
       ) : null}
 
-      <div className="pointer-events-none fixed right-4 top-4 z-50 space-y-2">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className="pointer-events-auto rounded-xl border border-white/5 bg-surface-200 px-4 py-3 text-sm text-slate-100 shadow-card"
-          >
-            {toast.message}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
