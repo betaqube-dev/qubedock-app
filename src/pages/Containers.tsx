@@ -1,72 +1,110 @@
-import { PlayCircle, Square, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { PlayCircle, RefreshCw, Square } from 'lucide-react';
 import DataTable, { Column } from '../components/DataTable';
 import { cn } from '../lib/utils';
+import { DockerContainer, fetchDockerContainers } from '../services/api';
 
-type ContainerRow = {
+type TableRow = {
+  id: string;
   name: string;
   image: string;
-  status: 'running' | 'exited' | 'restarting';
-  uptime: string;
   ports: string;
+  state: string;
+  status: string;
+  rawState: string;
 };
 
-const containers: ContainerRow[] = [
-  { name: 'api-gateway', image: 'nginx:1.25', status: 'running', uptime: '3h 21m', ports: '80 -> 8080' },
-  { name: 'billing-service', image: 'node:20', status: 'restarting', uptime: '2m', ports: '3000 -> 3000' },
-  { name: 'ml-worker', image: 'python:3.11', status: 'running', uptime: '1d 4h', ports: '-' },
-  { name: 'jobs-processor', image: 'alpine:3.19', status: 'exited', uptime: 'parado', ports: '-' },
-  { name: 'redis-cache', image: 'redis:7.2', status: 'running', uptime: '6h 52m', ports: '6379 -> 6379' },
-];
+function mapPorts(ports: DockerContainer['Ports']) {
+  if (!ports || ports.length === 0) return '-';
+  return ports
+    .map((port) => {
+      const target = `${port.PrivatePort}/${port.Type}`;
+      if (port.PublicPort) {
+        const host = port.IP ?? '0.0.0.0';
+        return `${host}:${port.PublicPort} -> ${target}`;
+      }
+      return target;
+    })
+    .join(', ');
+}
 
-const columns: Column<ContainerRow>[] = [
-  { key: 'name', header: 'Container' },
-  { key: 'image', header: 'Imagem', className: 'text-slate-400' },
-  {
-    key: 'status',
-    header: 'Status',
-    render: (row) => {
-      const label =
-        row.status === 'running' ? 'Em execução' : row.status === 'restarting' ? 'Reiniciando' : 'Parado';
-      const tone =
-        row.status === 'running'
-          ? 'bg-emerald-500/15 text-emerald-300'
-          : row.status === 'restarting'
-          ? 'bg-amber-500/15 text-amber-300'
-          : 'bg-rose-500/15 text-rose-300';
-      return <span className={cn('rounded-full px-3 py-1 text-xs', tone)}>{label}</span>;
-    },
-  },
-  { key: 'uptime', header: 'Uptime', className: 'text-slate-300' },
-  { key: 'ports', header: 'Portas', className: 'text-slate-400' },
-  {
-    key: 'actions',
-    header: '',
-    render: (row) => (
-      <div className="flex items-center gap-2">
-        <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-accent-500/40 hover:text-white">
-          <RefreshCw size={14} />
-        </button>
-        {row.status === 'running' ? (
-          <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-rose-400/30 hover:text-white">
-            <Square size={14} />
-          </button>
-        ) : (
-          <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-emerald-400/30 hover:text-white">
-            <PlayCircle size={14} />
-          </button>
-        )}
-      </div>
-    ),
-  },
-];
+function formatName(names: DockerContainer['Names']) {
+  if (!names || names.length === 0) return '-';
+  return names.map((n) => n.replace(/^\//, '')).join(', ');
+}
+
+function stateTone(state: string) {
+  const normalized = state.toLowerCase();
+  if (normalized === 'running') return 'bg-emerald-500/15 text-emerald-300';
+  if (normalized === 'restarting') return 'bg-amber-500/15 text-amber-300';
+  return 'bg-rose-500/15 text-rose-300';
+}
 
 function Containers() {
+  const [containers, setContainers] = useState<DockerContainer[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchDockerContainers()
+      .then(setContainers)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const rows: TableRow[] = useMemo(
+    () =>
+      containers.map((c) => ({
+        id: c.Id.slice(0, 12),
+        name: formatName(c.Names),
+        image: c.Image,
+        ports: mapPorts(c.Ports),
+        state: c.State,
+        status: c.Status,
+        rawState: c.State.toLowerCase(),
+      })),
+    [containers],
+  );
+
+  const columns: Column<TableRow>[] = [
+    { key: 'id', header: 'ID' },
+    { key: 'name', header: 'Nome', className: 'text-slate-200' },
+    { key: 'image', header: 'Imagem', className: 'text-slate-400' },
+    { key: 'ports', header: 'Portas', className: 'text-slate-400' },
+    {
+      key: 'state',
+      header: 'Estado',
+      render: (row) => (
+        <span className={cn('rounded-full px-3 py-1 text-xs', stateTone(row.rawState))}>{row.state}</span>
+      ),
+    },
+    { key: 'status', header: 'Status', className: 'text-slate-400' },
+    {
+      key: 'actions',
+      header: '',
+      render: (row) => (
+        <div className="flex items-center gap-2">
+          <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-accent-500/40 hover:text-white">
+            <RefreshCw size={14} />
+          </button>
+          {row.rawState === 'running' ? (
+            <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-rose-400/30 hover:text-white">
+              <Square size={14} />
+            </button>
+          ) : (
+            <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-emerald-400/30 hover:text-white">
+              <PlayCircle size={14} />
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-white/5 bg-surface-200 p-5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-sm text-slate-400">Inventário</p>
+            <p className="text-sm text-slate-400">Inventario</p>
             <h3 className="text-lg font-semibold text-white">Containers</h3>
           </div>
           <div className="flex items-center gap-2">
@@ -76,7 +114,11 @@ function Containers() {
           </div>
         </div>
         <div className="mt-4">
-          <DataTable data={containers} columns={columns} />
+          <DataTable
+            data={rows}
+            columns={columns}
+            emptyMessage={loading ? 'Carregando containers...' : 'Nenhum container encontrado'}
+          />
         </div>
       </div>
     </div>

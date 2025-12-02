@@ -36,3 +36,23 @@ export type SystemMetrics = {
 export async function fetchSystemMetrics() {
   return apiFetch<SystemMetrics>(`${API_BASE}/system/metrics`);
 }
+
+export type DockerContainer = {
+  Id: string;
+  Image: string;
+  Names: string[];
+  Ports: Array<{
+    IP: string | null;
+    PrivatePort: number;
+    PublicPort: number | null;
+    Type: string;
+  }>;
+  State: string;
+  Status: string;
+};
+
+export async function fetchDockerContainers(params: { all?: boolean } = { all: true }) {
+  const search = new URLSearchParams();
+  if (params.all !== undefined) search.set('all', String(params.all));
+  return apiFetch<DockerContainer[]>(`${API_BASE}/docker/containers?${search.toString()}`);
+}
