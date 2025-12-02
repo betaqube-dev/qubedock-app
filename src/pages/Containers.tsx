@@ -148,6 +148,12 @@ function Containers() {
             <h3 className="text-lg font-semibold text-white">Containers</h3>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => loadContainers()}
+              className="rounded-xl border border-white/5 bg-surface-300/70 px-3 py-2 text-sm text-slate-200 transition hover:border-accent-500/40 hover:text-white"
+            >
+              Recarregar
+            </button>
             <button className="rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110">
               Novo container
             </button>
