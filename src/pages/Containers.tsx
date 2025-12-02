@@ -15,6 +15,8 @@ type TableRow = {
   rawState: string;
 };
 
+type Toast = { id: number; message: string };
+
 function mapPorts(ports: DockerContainer['Ports']) {
   if (!ports || ports.length === 0) return '-';
   return ports
@@ -45,6 +47,8 @@ function Containers() {
   const [containers, setContainers] = useState<DockerContainer[]>([]);
   const [loading, setLoading] = useState(true);
   const [actioningId, setActioningId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TableRow | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
 
   const loadContainers = () =>
     fetchDockerContainers()
@@ -116,7 +120,7 @@ function Containers() {
             )}
             <button
               disabled={disabled}
-              onClick={() => handleAction(row.fullId, 'delete')}
+              onClick={() => setDeleteTarget(row)}
               className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-rose-400/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Trash size={14} />
@@ -132,11 +136,26 @@ function Containers() {
     try {
       await controlDockerContainer(id, action);
       await loadContainers();
+      pushToast(`Ação ${action} executada com sucesso`);
     } catch (err) {
       console.error(err);
     } finally {
       setActioningId(null);
     }
+  };
+
+  const pushToast = (message: string) => {
+    const toast = { id: Date.now(), message };
+    setToasts((current) => [...current, toast]);
+    setTimeout(() => {
+      setToasts((current) => current.filter((t) => t.id !== toast.id));
+    }, 3200);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    await handleAction(deleteTarget.fullId, 'delete');
+    setDeleteTarget(null);
   };
 
   return (
@@ -154,7 +173,10 @@ function Containers() {
             >
               Recarregar
             </button>
-            <button className="rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110">
+            <button
+              onClick={() => pushToast('Criação de container em breve')}
+              className="rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110"
+            >
               Novo container
             </button>
           </div>
@@ -166,6 +188,42 @@ function Containers() {
             emptyMessage={loading ? 'Carregando containers...' : 'Nenhum container encontrado'}
           />
         </div>
+      </div>
+
+      {deleteTarget ? (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60 px-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/5 bg-surface-200 p-6 text-slate-200 shadow-card">
+            <h3 className="text-lg font-semibold text-white">Confirmar exclusão</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Deseja remover o container <span className="text-white">{deleteTarget.name}</span> ({deleteTarget.id})?
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-white/5 px-4 py-2 text-sm text-slate-200 transition hover:border-accent-500/40"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={confirmDelete}
+                className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110"
+              >
+                Excluir
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="pointer-events-none fixed right-4 top-4 z-50 space-y-2">
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="pointer-events-auto rounded-xl border border-white/5 bg-surface-200 px-4 py-3 text-sm text-slate-100 shadow-card"
+          >
+            {toast.message}
+          </div>
+        ))}
       </div>
     </div>
   );
