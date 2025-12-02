@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Containers from './pages/Containers';
 import Login from './pages/Login';
 import ProtectedLayout from './routes/ProtectedLayout';
+import { Toaster } from 'sonner';
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
           />
         </Route>
       </Routes>
+      <Toaster position="top-right" theme="dark" richColors />
     </AuthProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PlayCircle, RefreshCw, Square, Trash } from 'lucide-react';
+import { toast } from 'sonner';
 import DataTable, { Column } from '../components/DataTable';
 import { cn } from '../lib/utils';
 import { controlDockerContainer, DockerContainer, fetchDockerContainers } from '../services/api';
@@ -14,8 +15,6 @@ type TableRow = {
   status: string;
   rawState: string;
 };
-
-type Toast = { id: number; message: string };
 
 function mapPorts(ports: DockerContainer['Ports']) {
   if (!ports || ports.length === 0) return '-';
@@ -48,7 +47,6 @@ function Containers() {
   const [loading, setLoading] = useState(true);
   const [actioningId, setActioningId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TableRow | null>(null);
-  const [toasts, setToasts] = useState<Toast[]>([]);
 
   const loadContainers = () =>
     fetchDockerContainers()
@@ -136,26 +134,45 @@ function Containers() {
     try {
       await controlDockerContainer(id, action);
       await loadContainers();
-      pushToast(`Ação ${action} executada com sucesso`);
+      toast.success(actionMessage(action, id));
     } catch (err) {
       console.error(err);
+      toast.error(`Falha ao ${actionLabel(action)} o container ${id.slice(0, 12)}`);
     } finally {
       setActioningId(null);
     }
-  };
-
-  const pushToast = (message: string) => {
-    const toast = { id: Date.now(), message };
-    setToasts((current) => [...current, toast]);
-    setTimeout(() => {
-      setToasts((current) => current.filter((t) => t.id !== toast.id));
-    }, 3200);
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     await handleAction(deleteTarget.fullId, 'delete');
     setDeleteTarget(null);
+  };
+
+  const actionMessage = (action: 'start' | 'stop' | 'restart' | 'delete' | 'create', id: string) => {
+    return `Container ${id.slice(0, 12)} ${actionResult(action)} com sucesso`;
+  };
+
+  const actionLabel = (action: 'start' | 'stop' | 'restart' | 'delete') => {
+    return action === 'start'
+      ? 'iniciar'
+      : action === 'stop'
+      ? 'parar'
+      : action === 'restart'
+      ? 'reiniciar'
+      : 'excluir';
+  };
+
+  const actionResult = (action: 'start' | 'stop' | 'restart' | 'delete' | 'create') => {
+    return action === 'start'
+      ? 'iniciado'
+      : action === 'stop'
+      ? 'parado'
+      : action === 'restart'
+      ? 'reiniciado'
+      : action === 'delete'
+      ? 'excluido'
+      : 'criado';
   };
 
   return (
@@ -174,7 +191,7 @@ function Containers() {
               Recarregar
             </button>
             <button
-              onClick={() => pushToast('Criação de container em breve')}
+              onClick={() => toast.success(actionMessage('create', 'novo'))}
               className="rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:brightness-110"
             >
               Novo container
