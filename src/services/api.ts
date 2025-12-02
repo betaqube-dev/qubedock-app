@@ -56,3 +56,14 @@ export async function fetchDockerContainers(params: { all?: boolean } = { all: t
   if (params.all !== undefined) search.set('all', String(params.all));
   return apiFetch<DockerContainer[]>(`${API_BASE}/docker/containers?${search.toString()}`);
 }
+
+export type ContainerAction = 'start' | 'stop' | 'restart' | 'delete';
+
+export async function controlDockerContainer(id: string, action: ContainerAction) {
+  const endpoint =
+    action === 'delete'
+      ? `${API_BASE}/docker/containers/${id}`
+      : `${API_BASE}/docker/containers/${id}/${action}`;
+
+  return apiFetch<void>(endpoint, { method: 'POST' });
+}

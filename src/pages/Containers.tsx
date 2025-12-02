@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PlayCircle, RefreshCw, Square } from 'lucide-react';
+import { PlayCircle, RefreshCw, Square, Trash } from 'lucide-react';
 import DataTable, { Column } from '../components/DataTable';
 import { cn } from '../lib/utils';
-import { DockerContainer, fetchDockerContainers } from '../services/api';
+import { controlDockerContainer, DockerContainer, fetchDockerContainers } from '../services/api';
 
 type TableRow = {
   id: string;
+  fullId: string;
   name: string;
   image: string;
   ports: string;
@@ -43,17 +44,22 @@ function stateTone(state: string) {
 function Containers() {
   const [containers, setContainers] = useState<DockerContainer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [actioningId, setActioningId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadContainers = () =>
     fetchDockerContainers()
       .then(setContainers)
       .finally(() => setLoading(false));
+
+  useEffect(() => {
+    loadContainers();
   }, []);
 
   const rows: TableRow[] = useMemo(
     () =>
       containers.map((c) => ({
         id: c.Id.slice(0, 12),
+        fullId: c.Id,
         name: formatName(c.Names),
         image: c.Image,
         ports: mapPorts(c.Ports),
@@ -80,24 +86,58 @@ function Containers() {
     {
       key: 'actions',
       header: '',
-      render: (row) => (
-        <div className="flex items-center gap-2">
-          <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-accent-500/40 hover:text-white">
-            <RefreshCw size={14} />
-          </button>
-          {row.rawState === 'running' ? (
-            <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-rose-400/30 hover:text-white">
-              <Square size={14} />
+      render: (row) => {
+        const disabled = actioningId === row.fullId;
+        return (
+          <div className="flex items-center gap-2">
+            <button
+              disabled={disabled}
+              onClick={() => handleAction(row.fullId, 'restart')}
+              className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-accent-500/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw size={14} />
             </button>
-          ) : (
-            <button className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-emerald-400/30 hover:text-white">
-              <PlayCircle size={14} />
+            {row.rawState === 'running' ? (
+              <button
+                disabled={disabled}
+                onClick={() => handleAction(row.fullId, 'stop')}
+                className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-rose-400/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Square size={14} />
+              </button>
+            ) : (
+              <button
+                disabled={disabled}
+                onClick={() => handleAction(row.fullId, 'start')}
+                className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-emerald-400/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <PlayCircle size={14} />
+              </button>
+            )}
+            <button
+              disabled={disabled}
+              onClick={() => handleAction(row.fullId, 'delete')}
+              className="rounded-lg border border-white/5 bg-surface-300/50 px-2 py-1 text-xs text-slate-200 transition hover:border-rose-400/30 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Trash size={14} />
             </button>
-          )}
-        </div>
-      ),
+          </div>
+        );
+      },
     },
   ];
+
+  const handleAction = async (id: string, action: 'start' | 'stop' | 'restart' | 'delete') => {
+    setActioningId(id);
+    try {
+      await controlDockerContainer(id, action);
+      await loadContainers();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setActioningId(null);
+    }
+  };
 
   return (
     <div className="space-y-4">
