@@ -19,6 +19,12 @@ export async function apiFetch<T>(url: string, options: ApiOptions = {}): Promis
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
 
+  if (response.status === 403) {
+    localStorage.removeItem(TOKEN_KEY);
+    window.location.href = '/login';
+    throw new Error('Sessao expirada');
+  }
+
   if (!response.ok) {
     const errorBody = await safeParse(response);
     throw new Error(errorBody?.message || 'Erro ao chamar a API');
