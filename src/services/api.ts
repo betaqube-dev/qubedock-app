@@ -65,5 +65,6 @@ export async function controlDockerContainer(id: string, action: ContainerAction
       ? `${API_BASE}/docker/containers/${id}`
       : `${API_BASE}/docker/containers/${id}/${action}`;
 
-  return apiFetch<void>(endpoint, { method: 'POST' });
+  const method = action === 'delete' ? 'DELETE' : 'POST';
+  return apiFetch<void>(endpoint, { method });
 }
